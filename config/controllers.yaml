@@ -1,0 +1,69 @@
+# =============================================================================
+# controllers.yaml  –  ros2_control configuration for 2wd_sim
+# =============================================================================
+# This file is structured for future integration with ros2_control / Nav2.
+# Currently the Gazebo diff-drive plugin handles velocity control directly;
+# this YAML serves as a ready-to-use template when migrating to
+# ros2_control + gz_ros2_control.
+#
+# To activate ros2_control in the future:
+#   1. Add <ros2_control> tags to robot.urdf.xacro pointing to this config.
+#   2. Add the controller_manager and spawner nodes to the launch file.
+# =============================================================================
+
+controller_manager:
+  ros__parameters:
+    update_rate: 50  # Hz
+
+    # ── Differential Drive Controller ──────────────────────────────────────
+    diff_drive_controller:
+      type: diff_drive_controller/DiffDriveController
+
+    # ── Joint State Broadcaster ────────────────────────────────────────────
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+
+# ── DiffDriveController parameters ─────────────────────────────────────────
+diff_drive_controller:
+  ros__parameters:
+
+    # Wheel joints (must match joint names in URDF)
+    left_wheel_names:  ["left_wheel_joint"]
+    right_wheel_names: ["right_wheel_joint"]
+
+    # Kinematics (match Xacro defaults)
+    wheel_separation: 0.30       # metres
+    wheel_radius:     0.05       # metres
+
+    # Velocity / acceleration limits
+    linear:
+      x:
+        has_velocity_limits:     true
+        max_velocity:            0.5      # m/s
+        has_acceleration_limits: true
+        max_acceleration:        1.0      # m/s²
+    angular:
+      z:
+        has_velocity_limits:     true
+        max_velocity:            1.5      # rad/s
+        has_acceleration_limits: true
+        max_acceleration:        2.0      # rad/s²
+
+    # Topics
+    cmd_vel_topic:   /cmd_vel
+    odom_topic:      /odom
+
+    # Frames
+    odom_frame_id:       odom
+    base_frame_id:       base_footprint
+
+    # TF publishing
+    enable_odom_tf: true
+
+    # Odometry covariances (diagonal)
+    pose_covariance_diagonal:     [0.001, 0.001, 1e6, 1e6, 1e6, 0.03]
+    velocity_covariance_diagonal: [0.001, 1e6,   1e6, 1e6, 1e6, 0.03]
+
+    # Publish rate
+    publish_rate: 50.0  # Hz

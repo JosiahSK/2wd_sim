@@ -1,0 +1,303 @@
+<?xml version="1.0" ?>
+<!-- ============================================================
+     robot.urdf.xacro  –  2WD Differential Drive Robot
+     ============================================================
+     Wheel radius    : 0.05 m  (configurable via xacro arg)
+     Wheel separation: 0.30 m  (configurable via xacro arg)
+     Base dimensions : 0.30 m (L) x 0.30 m (W) x 0.10 m (H)
+     ============================================================ -->
+
+<robot name="2wd_robot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ═══════════════════════════════════════════════════════════
+       XACRO ARGUMENTS  (override at launch time with -a flag)
+       ═══════════════════════════════════════════════════════════ -->
+  <xacro:arg name="wheel_radius"     default="0.05"/>
+  <xacro:arg name="wheel_width"      default="0.04"/>
+  <xacro:arg name="wheel_separation" default="0.30"/>
+  <xacro:arg name="base_length"      default="0.30"/>
+  <xacro:arg name="base_width"       default="0.30"/>
+  <xacro:arg name="base_height"      default="0.10"/>
+  <xacro:arg name="robot_color"      default="Blue"/>
+  <xacro:arg name="robot_color_rgba" default="0.0 0.5 1.0 1.0"/>
+  <xacro:arg name="wheel_color"      default="DarkGrey"/>
+  <xacro:arg name="wheel_color_rgba" default="0.2 0.2 0.2 1.0"/>
+
+  <!-- Store args as properties for easy reuse -->
+  <xacro:property name="wheel_r"   value="$(arg wheel_radius)"/>
+  <xacro:property name="wheel_w"   value="$(arg wheel_width)"/>
+  <xacro:property name="wheel_sep" value="$(arg wheel_separation)"/>
+  <xacro:property name="base_l"    value="$(arg base_length)"/>
+  <xacro:property name="base_w"    value="$(arg base_width)"/>
+  <xacro:property name="base_h"    value="$(arg base_height)"/>
+  <xacro:property name="caster_r"  value="0.025"/>
+
+  <!-- Physics / material constants -->
+  <xacro:property name="base_mass"   value="2.0"/>   <!-- kg -->
+  <xacro:property name="wheel_mass"  value="0.5"/>   <!-- kg -->
+  <xacro:property name="caster_mass" value="0.2"/>   <!-- kg -->
+  <xacro:property name="PI"          value="3.14159265358979323846"/>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       HELPER MACROS
+       ═══════════════════════════════════════════════════════════ -->
+
+  <!-- Inertia tensor for a solid cylinder (axis = z before rotation) -->
+  <xacro:macro name="cylinder_inertia" params="mass r h">
+    <inertia
+      ixx="${(mass/12.0) * (3*r*r + h*h)}"
+      ixy="0.0"
+      ixz="0.0"
+      iyy="${(mass/12.0) * (3*r*r + h*h)}"
+      iyz="0.0"
+      izz="${0.5 * mass * r * r}"/>
+  </xacro:macro>
+
+  <!-- Inertia tensor for a solid box -->
+  <xacro:macro name="box_inertia" params="mass x y z">
+    <inertia
+      ixx="${(mass/12.0) * (y*y + z*z)}"
+      ixy="0.0"
+      ixz="0.0"
+      iyy="${(mass/12.0) * (x*x + z*z)}"
+      iyz="0.0"
+      izz="${(mass/12.0) * (x*x + y*y)}"/>
+  </xacro:macro>
+
+  <!-- Inertia tensor for a solid sphere -->
+  <xacro:macro name="sphere_inertia" params="mass r">
+    <inertia
+      ixx="${0.4 * mass * r * r}"
+      ixy="0.0"
+      ixz="0.0"
+      iyy="${0.4 * mass * r * r}"
+      iyz="0.0"
+      izz="${0.4 * mass * r * r}"/>
+  </xacro:macro>
+
+  <!-- ───────────────────────────────────────────────────────────
+       WHEEL MACRO
+       params:
+         prefix  – left | right
+         y_sign  – +1 (left) | -1 (right)
+       ─────────────────────────────────────────────────────────── -->
+  <xacro:macro name="wheel" params="prefix y_sign">
+
+    <link name="${prefix}_wheel">
+      <visual>
+        <origin xyz="0 0 0" rpy="${PI/2} 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_r}" length="${wheel_w}"/>
+        </geometry>
+        <material name="$(arg wheel_color)">
+          <color rgba="$(arg wheel_color_rgba)"/>
+        </material>
+      </visual>
+
+      <collision>
+        <origin xyz="0 0 0" rpy="${PI/2} 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_r}" length="${wheel_w}"/>
+        </geometry>
+      </collision>
+
+      <inertial>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <mass value="${wheel_mass}"/>
+        <!-- Cylinder axis = y after rotating PI/2 around x -->
+        <inertia
+          ixx="${(wheel_mass/12.0) * (3*wheel_r*wheel_r + wheel_w*wheel_w)}"
+          ixy="0"
+          ixz="0"
+          iyy="${0.5 * wheel_mass * wheel_r * wheel_r}"
+          iyz="0"
+          izz="${(wheel_mass/12.0) * (3*wheel_r*wheel_r + wheel_w*wheel_w)}"/>
+      </inertial>
+    </link>
+
+    <!-- Joint: continuous rotation about the y-axis of base_link -->
+    <joint name="${prefix}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child  link="${prefix}_wheel"/>
+      <!-- Place wheels at ± half separation, at axle height -->
+      <origin xyz="0 ${y_sign * wheel_sep / 2.0} 0" rpy="0 0 0"/>
+      <axis   xyz="0 1 0"/>
+      <dynamics damping="0.1" friction="0.1"/>
+      <limit effort="10.0" velocity="5.0"/>
+    </joint>
+
+    <!-- Gazebo material for the wheel -->
+    <gazebo reference="${prefix}_wheel">
+      <material>Gazebo/DarkGrey</material>
+      <mu1>1.0</mu1>
+      <mu2>1.0</mu2>
+      <kp>1e6</kp>
+      <kd>100.0</kd>
+      <minDepth>0.001</minDepth>
+      <maxVel>1.0</maxVel>
+    </gazebo>
+
+  </xacro:macro>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       BASE LINK  (chassis)
+       ═══════════════════════════════════════════════════════════ -->
+  <link name="base_footprint"/>
+
+  <joint name="base_footprint_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child  link="base_link"/>
+    <origin xyz="0 0 ${wheel_r}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="${base_l} ${base_w} ${base_h}"/>
+      </geometry>
+      <material name="$(arg robot_color)">
+        <color rgba="$(arg robot_color_rgba)"/>
+      </material>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="${base_l} ${base_w} ${base_h}"/>
+      </geometry>
+    </collision>
+
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="${base_mass}"/>
+      <xacro:box_inertia mass="${base_mass}" x="${base_l}" y="${base_w}" z="${base_h}"/>
+    </inertial>
+  </link>
+
+  <!-- Gazebo material for the chassis -->
+  <gazebo reference="base_link">
+    <material>Gazebo/Blue</material>
+    <mu1>0.5</mu1>
+    <mu2>0.5</mu2>
+  </gazebo>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       WHEELS  (instantiate via macro)
+       ═══════════════════════════════════════════════════════════ -->
+  <xacro:wheel prefix="left"  y_sign="1"/>
+  <xacro:wheel prefix="right" y_sign="-1"/>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       CASTER WHEEL  (passive ball caster at rear-bottom)
+       ═══════════════════════════════════════════════════════════ -->
+  <link name="caster_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="${caster_r}"/>
+      </geometry>
+      <material name="Grey">
+        <color rgba="0.5 0.5 0.5 1.0"/>
+      </material>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="${caster_r}"/>
+      </geometry>
+    </collision>
+
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="${caster_mass}"/>
+      <xacro:sphere_inertia mass="${caster_mass}" r="${caster_r}"/>
+    </inertial>
+  </link>
+
+  <!-- Fixed joint: caster sits at the rear of the chassis, at floor level -->
+  <joint name="caster_joint" type="fixed">
+    <parent link="base_link"/>
+    <child  link="caster_link"/>
+    <origin xyz="${-base_l/2.0 + caster_r} 0 ${-base_h/2.0 - caster_r + 0.005}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Frictionless caster in Gazebo -->
+  <gazebo reference="caster_link">
+    <material>Gazebo/Grey</material>
+    <mu1>0.0</mu1>
+    <mu2>0.0</mu2>
+    <kp>1e6</kp>
+    <kd>100.0</kd>
+  </gazebo>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       GAZEBO PLUGINS
+       ═══════════════════════════════════════════════════════════ -->
+
+  <!-- Differential Drive Controller -->
+  <gazebo>
+    <plugin name="gazebo_ros_diff_drive" filename="libgazebo_ros_diff_drive.so">
+
+      <!-- Update rate (Hz) -->
+      <update_rate>50</update_rate>
+
+      <!-- Wheel joints -->
+      <left_joint>left_wheel_joint</left_joint>
+      <right_joint>right_wheel_joint</right_joint>
+
+      <!-- Kinematics -->
+      <wheel_separation>${wheel_sep}</wheel_separation>
+      <wheel_diameter>${2 * wheel_r}</wheel_diameter>
+
+      <!-- Torque / velocity limits -->
+      <max_wheel_torque>20.0</max_wheel_torque>
+      <max_wheel_acceleration>1.0</max_wheel_acceleration>
+
+      <!-- Topics -->
+      <command_topic>cmd_vel</command_topic>
+      <odometry_topic>odom</odometry_topic>
+
+      <!-- Frames -->
+      <odometry_frame>odom</odometry_frame>
+      <robot_base_frame>base_footprint</robot_base_frame>
+
+      <!-- TF and odometry publishing flags -->
+      <publish_odom>true</publish_odom>
+      <publish_odom_tf>true</publish_odom_tf>
+      <publish_wheel_tf>true</publish_wheel_tf>
+
+      <!-- Odometry source: 0=encoder, 1=world -->
+      <odometry_source>0</odometry_source>
+
+      <!-- Covariance -->
+      <covariance_x>0.001</covariance_x>
+      <covariance_y>0.001</covariance_y>
+      <covariance_yaw>0.01</covariance_yaw>
+
+      <!-- ROS namespace (leave empty for global) -->
+      <ros>
+        <namespace>/</namespace>
+        <remapping>cmd_vel:=cmd_vel</remapping>
+        <remapping>odom:=odom</remapping>
+      </ros>
+
+    </plugin>
+  </gazebo>
+
+  <!-- Joint State Publisher plugin (publishes /joint_states) -->
+  <gazebo>
+    <plugin name="gazebo_ros_joint_state_publisher"
+            filename="libgazebo_ros_joint_state_publisher.so">
+      <update_rate>50</update_rate>
+      <joint_name>left_wheel_joint</joint_name>
+      <joint_name>right_wheel_joint</joint_name>
+      <ros>
+        <namespace>/</namespace>
+        <remapping>joint_states:=joint_states</remapping>
+      </ros>
+    </plugin>
+  </gazebo>
+
+</robot>

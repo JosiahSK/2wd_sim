@@ -1,0 +1,60 @@
+# =============================================================
+#  .gitignore for 2wd_sim – ROS 2 / Colcon workspace artifacts
+# =============================================================
+
+# ── Colcon build artifacts ────────────────────────────────────
+build/
+install/
+log/
+.colcon_internal/
+
+# ── Python cache ──────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyc
+*.pyd
+.Python
+*.egg-info/
+dist/
+*.egg
+
+# ── CMake artifacts ───────────────────────────────────────────
+CMakeCache.txt
+CMakeFiles/
+Makefile
+cmake_install.cmake
+*.cmake
+!CMakeLists.txt
+
+# ── Gazebo / ROS runtime files ────────────────────────────────
+*.bag
+*.bag.active
+*.db3
+*.db3-shm
+*.db3-wal
+*.ros/
+~/.gazebo/
+
+# ── Editor / IDE files ────────────────────────────────────────
+.vscode/settings.json
+.vscode/launch.json
+.vscode/*.log
+.idea/
+*.swp
+*.swo
+*~
+
+# ── OS-specific ───────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Temporary / generated URDF ────────────────────────────────
+/tmp/
+*.urdf.generated
+
+# ── Test results ──────────────────────────────────────────────
+test_results/
+*.xml
+!package.xml
